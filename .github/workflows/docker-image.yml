@@ -1,0 +1,61 @@
+name: Build DURAK AI APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Extract BrawlBot
+        run: |
+          unzip BrawlBot.zip -d extracted
+          mkdir www
+          INDEX=$(find extracted -name index.html | head -n 1)
+          if [ -z "$INDEX" ]; then
+            echo "index.html not found"
+            exit 1
+          fi
+          cp -r "$(dirname "$INDEX")"/. www/
+
+      - name: Install Capacitor
+        run: |
+          npm init -y
+          npm install @capacitor/core@6 @capacitor/android@6
+          npm install -D @capacitor/cli@6
+
+      - name: Create Android project
+        run: |
+          npx cap init "DURAK AI" "com.durakai.app" --web-dir=www
+          npx cap add android
+          npx cap sync android
+
+      - name: Build APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: DURAK-AI-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
