@@ -1,4 +1,4 @@
-name: Build DURAK AI APK
+name: Build BRAWLBOT APK
 
 on:
   workflow_dispatch:
@@ -14,11 +14,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
-
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
@@ -27,35 +22,30 @@ jobs:
 
       - name: Extract BrawlBot
         run: |
-          unzip BrawlBot.zip -d extracted
-          mkdir www
-          INDEX=$(find extracted -name index.html | head -n 1)
-          if [ -z "$INDEX" ]; then
-            echo "index.html not found"
+          unzip -o BrawlBot.zip -d extracted
+
+      - name: Find Android project
+        run: |
+          SETTINGS=$(find extracted -type f \( -name settings.gradle.kts -o -name settings.gradle \) | head -n 1)
+          if [ -z "$SETTINGS" ]; then
+            echo "Android Gradle project not found"
             exit 1
           fi
-          cp -r "$(dirname "$INDEX")"/. www/
-
-      - name: Install Capacitor
-        run: |
-          npm init -y
-          npm install @capacitor/core@6 @capacitor/android@6
-          npm install -D @capacitor/cli@6
-
-      - name: Create Android project
-        run: |
-          npx cap init "DURAK AI" "com.durakai.app" --web-dir=www
-          npx cap add android
-          npx cap sync android
+          echo "PROJECT_DIR=$(dirname "$SETTINGS")" >> $GITHUB_ENV
 
       - name: Build APK
         run: |
-          cd android
+          cd "$PROJECT_DIR"
+          if [ ! -f gradlew ]; then
+            echo "Gradle wrapper not found in Android project"
+            exit 1
+          fi
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew --no-daemon assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: DURAK-AI-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: BRAWLBOT-APK
+          path: extracted/**/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
