@@ -1,3 +1,4 @@
+
 name: Build BRAWLBOT APK
 
 on:
@@ -20,32 +21,20 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Extract BrawlBot
-        run: |
-          unzip -o BrawlBot.zip -d extracted
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
 
-      - name: Find Android project
-        run: |
-          SETTINGS=$(find extracted -type f \( -name settings.gradle.kts -o -name settings.gradle \) | head -n 1)
-          if [ -z "$SETTINGS" ]; then
-            echo "Android Gradle project not found"
-            exit 1
-          fi
-          echo "PROJECT_DIR=$(dirname "$SETTINGS")" >> $GITHUB_ENV
+      - name: Extract BrawlBot
+        run: unzip -o BrawlBot.zip -d extracted
 
       - name: Build APK
         run: |
-          cd "$PROJECT_DIR"
-          if [ ! -f gradlew ]; then
-            echo "Gradle wrapper not found in Android project"
-            exit 1
-          fi
-          chmod +x gradlew
-          ./gradlew --no-daemon assembleDebug
+          gradle --no-daemon -p extracted/BrawlBot assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: BRAWLBOT-APK
-          path: extracted/**/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
+          path: extracted/BrawlBot/app/build/outputs/apk/debug/app-debug.apk
