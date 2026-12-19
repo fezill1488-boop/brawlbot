@@ -1,39 +1,31 @@
-name: Build BRAWLBOT APK
-
+name: Build APK
 on:
-  workflow_dispatch:
   push:
-    branches:
-      - main
-
+  workflow_dispatch:
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Java
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.7'
-
-      - name: Extract BrawlBot
-        run: unzip -o BrawlBot.zip -d extracted
-
-      - name: Build APK
+          gradle-version: 8.9
+      - name: Unzip if needed
         run: |
-          gradle --no-daemon -p extracted/BrawlBot assembleDebug
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+          ZIP=$(find . -maxdepth 1 -name '*.zip' | head -n1)
+          if [ -n "$ZIP" ]; then unzip -q -o "$ZIP" -d extracted; fi
+      - name: Find project
+        run: |
+          DIR=$(dirname "$(find . -name settings.gradle.kts -not -path './.git/*' | head -n1)")
+          echo "PROJECT_DIR=$DIR" >> $GITHUB_ENV
+      - name: Build
+        run: gradle -p "$PROJECT_DIR" assembleDebug --no-daemon --stacktrace
+      - uses: actions/upload-artifact@v4
         with:
-          name: BRAWLBOT-APK
-          path: extracted/BrawlBot/app/build/outputs/apk/debug/app-debug.apk
+          name: BrawlBot-apk
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
